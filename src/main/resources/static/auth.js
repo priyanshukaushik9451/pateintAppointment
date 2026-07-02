@@ -19,16 +19,11 @@ function logout() {
     method: 'POST',
     credentials: 'include'
   }).finally(() => {
-    // Purge all old active sessions 
     localStorage.clear();
     window.location.href = 'login.html';
   });
 }
 
-/**
- * Global Interceptor for Authenticated API Pipeline calls.
- * Emits silent diagnostic warning triggers instead of blocking alert strings.
- */
 async function authFetch(url, options = {}) {
   if (!getLoggedInUser()) {
     window.location.href = 'login.html';
@@ -67,12 +62,13 @@ const extraFields = document.getElementById('extraFields');
 
 if (roleSelect && extraFields) {
   roleSelect.addEventListener('change', () => {
-    const role = roleSelect.value;
+    const role = (roleSelect.value || '').toUpperCase();
 
-    if (role === 'PATIENT') {
+    if (role.includes('PATIENT') || role.includes('PATEINT')) {
+      // FIX 1: Fixed browser pattern to strictly allow numbers
       extraFields.innerHTML = `
         <div class="mb-2">
-          <input type="text" class="form-control" id="phone" placeholder="Phone" required>
+          <input type="tel" class="form-control" id="phone" placeholder="Phone" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" title="Must be 10 digits starting with 6-9" required>
         </div>
         <div class="mb-2">
           <input type="text" class="form-control" id="address" placeholder="Address" required>
@@ -83,10 +79,10 @@ if (roleSelect && extraFields) {
         </div>
       `;
     }
-    else if (role === 'DOCTOR') {
+    else if (role.includes('DOCTOR')) {
       extraFields.innerHTML = `
         <div class="mb-2">
-          <input type="tel" class="form-control" id="phone" placeholder="Phone" minlength="10" maxlength="10" pattern="\\d{10}" required>
+          <input type="tel" class="form-control" id="phone" placeholder="Phone" minlength="10" maxlength="10" pattern="[6-9][0-9]{9}" title="Must be 10 digits starting with 6-9" required>
         </div>
         <div class="mb-2">
           <input type="text" class="form-control" id="specialization" placeholder="Specialization" required>
@@ -104,7 +100,7 @@ if (roleSelect && extraFields) {
         </div>
       `;
     }
-    else if (role === 'ADMIN') {
+    else if (role.includes('ADMIN')) {
       extraFields.innerHTML = `
         <div class="mb-2">
           <input type="text" class="form-control" id="adminRole" placeholder="Admin Role" required>
@@ -115,7 +111,6 @@ if (roleSelect && extraFields) {
     }
   });
 
-  // Execute initial change notification matching second design architecture
   roleSelect.dispatchEvent(new Event('change'));
 }
 
@@ -129,38 +124,69 @@ if (registerForm) {
   registerForm.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    const role = document.getElementById('role').value;
-    const msg  = document.getElementById('message');
+    const msg = document.getElementById('message');
+    if (!msg) return;
 
-    if (!role || role === 'ROLE') {
+    if (!registerForm.checkValidity()) {
+      registerForm.reportValidity();
+      return;
+    }
+
+    const rawRole = document.getElementById('role').value;
+    if (!rawRole || rawRole.toUpperCase() === 'ROLE') {
       msg.innerText = 'Please select a role!';
       msg.className = 'message error';
       return;
     }
 
+    const role = rawRole.toUpperCase();
+
     let data = {
       name:     document.getElementById('name').value.trim(),
       email:    document.getElementById('email').value.trim(),
       password: document.getElementById('password').value.trim(),
-      role:     role.toUpperCase()
+      role:     role
     };
 
-    if (role === 'PATIENT') {
-      data.phone   = document.getElementById('phone').value.trim();
-      data.address = document.getElementById('address').value.trim();
-      data.dob     = document.getElementById('dob').value;
-    }
-    else if (role === 'DOCTOR') {
-      data.phone          = document.getElementById('phone').value.trim();
-      data.specialization = document.getElementById('specialization').value.trim();
-      data.experience     = parseInt(document.getElementById('experience').value, 10);
-      data.startTime      = document.getElementById('start').value;
-      data.endTime        = document.getElementById('end').value;
-    }
-    else if (role === 'ADMIN') {
-      data.adminRole = document.getElementById('adminRole') ? document.getElementById('adminRole').value.trim() : data.role;
+    // FIX 2: querySelector forces it to ONLY look inside the dynamic box you injected
+    // This stops it from grabbing empty/hidden elements somewhere else in the page.
+    const phoneEl = extraFields.querySelector('#phone');
+    const addressEl = extraFields.querySelector('#address');
+    const dobEl = extraFields.querySelector('#dob');
+    const specEl = extraFields.querySelector('#specialization');
+    const expEl = extraFields.querySelector('#experience');
+    const startEl = extraFields.querySelector('#start');
+    const endEl = extraFields.querySelector('#end');
+    const adminRoleEl = extraFields.querySelector('#adminRole');
+
+    if (phoneEl) data.phone = phoneEl.value.trim();
+    if (addressEl) data.address = addressEl.value.trim();
+    if (dobEl) data.dob = dobEl.value;
+    if (specEl) data.specialization = specEl.value.trim();
+    if (expEl) data.experience = parseInt(expEl.value, 10);
+    if (startEl) data.startTime = startEl.value;
+    if (endEl) data.endTime = endEl.value;
+    if (adminRoleEl) data.adminRole = adminRoleEl.value.trim();
+
+    // ─── VALIDATION PIPELINE ───
+
+    // Email validation
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) {
+      msg.innerText = 'Invalid email address!';
+      msg.className = 'message error';
+      return;
     }
 
+    // Strict Phone Validation
+    if (data.phone !== undefined) {
+      if (!/^[6-9]\d{9}$/.test(data.phone)) {
+        msg.innerText = 'Phone number must be 10 digits and start with 6-9!';
+        msg.className = 'message error';
+        return; 
+      }
+    }
+
+    // ─── SERVER SUBMISSION ───
     try {
       const res = await fetch(`${BASE_URL}/auth/register`, {
         method: 'POST',
@@ -236,12 +262,10 @@ if (loginForm) {
           const userData = JSON.parse(result);
           const userRole = (userData.role || data.role).toUpperCase();
 
-          // Unified system synchronization tags
           localStorage.setItem('user', JSON.stringify(userData));
           localStorage.setItem('token', userData.token || 'mock_session_token_string');
 
-          // Normalization bridge mappings for multi-role structures
-          if (userRole === 'DOCTOR') {
+          if (userRole.includes('DOCTOR')) {
             const formattedDoctor = {
               id:             userData.id || userData.doctorId,
               doctorId:       userData.doctorId || userData.id,
@@ -257,18 +281,17 @@ if (loginForm) {
             };
             localStorage.setItem('loggedInDoctor', JSON.stringify(formattedDoctor));
           } 
-          else if (userRole === 'PATIENT') {
+          else if (userRole.includes('PATIENT') || userRole.includes('PATEINT')) {
             localStorage.setItem('loggedInPatient', JSON.stringify(userData));
           } 
-          else if (userRole === 'ADMIN') {
+          else if (userRole.includes('ADMIN')) {
             localStorage.setItem('loggedInAdmin', JSON.stringify(userData));
           }
 
-          // Page-routing state machine
           setTimeout(() => {
-            if (userRole === 'ADMIN') {
+            if (userRole.includes('ADMIN')) {
               window.location.href = 'admin_dashboard.html';
-            } else if (userRole === 'PATIENT') {
+            } else if (userRole.includes('PATIENT') || userRole.includes('PATEINT')) {
               window.location.href = 'patient_dashboard.html';
             } else {
               window.location.href = 'doctor_dashboard.html';

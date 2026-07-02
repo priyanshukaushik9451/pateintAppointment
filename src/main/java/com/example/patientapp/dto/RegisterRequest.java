@@ -1,8 +1,11 @@
 package com.example.patientapp.dto;
 
 import com.example.patientapp.model.Role;
+
 import lombok.Data;
 import java.time.LocalDate;
+
+
 
 /**
  * Single request body for registering any role.
@@ -18,8 +21,12 @@ public class RegisterRequest {
 
     // — common ————————————————————————————————————————————————
     private String name;
+   
     private String email;
     private String password;
+
+
+
     private String phone;
     private Role   role;          // PATIENT | DOCTOR | ADMIN
 

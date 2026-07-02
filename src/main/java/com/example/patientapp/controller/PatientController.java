@@ -68,10 +68,10 @@ public class PatientController {
      *   }, ...
      * ]
      */
-    @GetMapping("/{id}/appointments/history")
+    @GetMapping("/{id}/appointments/history") 
     public ResponseEntity<List<AppointmentResponse>> getAppointmentHistory(@PathVariable Long id) {
         return ResponseEntity.ok(patientService.getAppointmentHistory(id));
-    }
+    }                                           
 
     // — Upcoming appointments —————————————————————————————————
 

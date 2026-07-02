@@ -42,8 +42,8 @@ public class PatientService {
         existing.setAddress(req.getAddress());
         existing.setDob(req.getDob());
 
-        return patientRepository.save(existing);
-    }
+        return patientRepository.save(existing); 
+    }  
 
     // — Appointment history —
 
@@ -55,17 +55,17 @@ public class PatientService {
      * Each Appointment entity is converted to a flat AppointmentResponse DTO
      * so the caller gets exactly: doctorName, specialization, date, timeSlot, status.
      */
-    public List<AppointmentResponse> getAppointmentHistory(Long patientId) {
+    public List<AppointmentResponse> getAppointmentHistory(Long patientId) { 
         if (!patientRepository.existsById(patientId)) {
             throw new RuntimeException("Patient not found: " + patientId);
         }
-        return appointmentRepository
+        return appointmentRepository 
                 .findByPatient_PatientIdAndAppointmentDateBeforeOrderByAppointmentDateDesc(
                         patientId, LocalDate.now())
-                .stream()
+                .stream() 
                 .map(AppointmentResponse::from)  // entity -> DTO
-                .collect(Collectors.toList());
-    }
+                .collect(Collectors.toList()); 
+    } 
 
     // — Upcoming appointments —
 
